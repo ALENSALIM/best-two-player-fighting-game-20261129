@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinder Clash — Ember vs Gale</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #14101c; height: 100%; overflow: hidden; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    font-family: "Trebuchet MS", Verdana, sans-serif; color: #f5ead6;
+  }
+  #wrap { position: relative; width: min(1280px, 100vw); aspect-ratio: 16 / 9; max-height: 100vh; }
+  #stage { display: block; width: 100%; height: 100%; background: #2b1d4e; }
+  .hidden { display: none !important; }
+
+  /* ---- HUD ---- */
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0;
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 14px 20px 0; pointer-events: none;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+  }
+  .side { flex: 1; }
+  .side.right { text-align: right; }
+  .name { font-size: 22px; font-weight: 900; letter-spacing: 2px; }
+  .name.ember { color: #ffb347; }
+  .name.gale { color: #7df0e6; }
+  .bar {
+    position: relative; height: 22px; margin-top: 4px;
+    background: rgba(0,0,0,0.55); border: 2px solid rgba(255,255,255,0.75);
+    border-radius: 4px; overflow: hidden;
+  }
+  .ghost { position: absolute; top: 0; bottom: 0; background: #fff; opacity: 0.85; }
+  .side.left .ghost { left: 0; }
+  .side.right .ghost { right: 0; }
+  .fill { position: absolute; top: 0; bottom: 0; }
+  .side.left .fill { left: 0; background: linear-gradient(90deg, #e2481a, #ff9a2a); }
+  .side.right .fill { right: 0; background: linear-gradient(270deg, #0a8f88, #19c2b8); }
+  .fill.low { background: linear-gradient(90deg, #a00, #e33) !important; }
+  .pips { font-size: 20px; letter-spacing: 4px; color: #ffe9a8; margin-top: 2px; }
+  .meter {
+    height: 8px; margin-top: 4px; background: rgba(0,0,0,0.55);
+    border: 1px solid rgba(255,255,255,0.5); border-radius: 4px; overflow: hidden;
+  }
+  .meter > div { height: 100%; width: 0%; background: #ffd76a; transition: width 0.1s linear; }
+  .meter > div.full { background: #fff3b0; box-shadow: 0 0 10px #ffd76a; }
+  .meter-label { font-size: 11px; letter-spacing: 2px; opacity: 0.85; margin-top: 2px; }
+  #timer-wrap { text-align: center; width: 84px; flex: none; }
+  #timer {
+    width: 72px; height: 72px; margin: 0 auto; border-radius: 50%;
+    background: rgba(0,0,0,0.6); border: 3px solid #ffe9a8;
+    font-size: 38px; font-weight: 900; line-height: 66px; color: #ffe9a8;
+  }
+  #timer.low { color: #ff5a4a; border-color: #ff5a4a; }
+  #round-label { font-size: 12px; letter-spacing: 3px; margin-top: 4px; }
+
+  /* ---- Centre announcements ---- */
+  #banner {
+    position: absolute; left: 0; right: 0; top: 34%;
+    text-align: center; pointer-events: none;
+    text-shadow: 0 3px 10px rgba(0,0,0,0.9);
+  }
+  #banner-text { font-size: 72px; font-weight: 900; letter-spacing: 6px; color: #ffe9a8; }
+  #banner-sub { font-size: 24px; letter-spacing: 3px; color: #fff; margin-top: 6px; }
+
+  #pause-note {
+    position: absolute; left: 0; right: 0; bottom: 12px; text-align: center;
+    font-size: 16px; letter-spacing: 2px; color: #ffe9a8; pointer-events: none;
+  }
+  #mute-note {
+    position: absolute; right: 14px; bottom: 10px; font-size: 13px;
+    letter-spacing: 1px; color: rgba(255,255,255,0.75); pointer-events: none;
+  }
+
+  /* ---- Title screen ---- */
+  #title {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    background: linear-gradient(180deg, rgba(20,12,36,0.82), rgba(20,12,36,0.55) 55%, rgba(20,12,36,0.85));
+    text-align: center;
+  }
+  #title h1 {
+    font-size: 64px; font-weight: 900; letter-spacing: 4px;
+    background: linear-gradient(90deg, #ff9a2a, #ffe9a8 45%, #7df0e6);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: none;
+  }
+  #title h2 { font-size: 20px; letter-spacing: 5px; color: #ffe9a8; font-weight: 700; }
+  #title p.tag { font-size: 16px; color: #e8dcc8; max-width: 720px; line-height: 1.5; }
+  .controls { display: flex; gap: 28px; margin-top: 4px; }
+  .controls .col {
+    background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 8px; padding: 14px 20px; text-align: left; min-width: 300px;
+  }
+  .controls h3 { font-size: 18px; margin-bottom: 8px; }
+  .controls h3.ember { color: #ffb347; }
+  .controls h3.gale { color: #7df0e6; }
+  .controls table { border-collapse: collapse; font-size: 14px; }
+  .controls td { padding: 2px 10px 2px 0; }
+  .controls td:first-child { font-weight: 700; color: #ffe9a8; white-space: nowrap; }
+  .big-btn {
+    pointer-events: auto; cursor: pointer; font-family: inherit;
+    font-size: 22px; font-weight: 900; letter-spacing: 3px;
+    color: #1c1206; background: linear-gradient(180deg, #ffd76a, #ff9a2a);
+    border: none; border-radius: 8px; padding: 12px 42px; margin-top: 6px;
+    box-shadow: 0 4px 0 #a35a00, 0 6px 18px rgba(0,0,0,0.5);
+  }
+  .big-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #a35a00; }
+  #title .foot { font-size: 13px; color: rgba(255,255,255,0.8); letter-spacing: 1px; }
+  #rematch-button { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="stage" width="1280" height="720"></canvas>
+
+  <div id="hud">
+    <div class="side left">
+      <div class="name ember">EMBER</div>
+      <div class="bar">
+        <div class="ghost" id="ember-ghost" style="width:100%"></div>
+        <div class="fill" id="ember-health" style="width:100%"></div>
+      </div>
+      <div class="meter"><div id="ember-meter"></div></div>
+      <div class="meter-label">METER — H FOR CINDER RUSH</div>
+      <div class="pips" id="ember-pips">○○</div>
+    </div>
+    <div id="timer-wrap">
+      <div id="timer">60</div>
+      <div id="round-label">ROUND 1</div>
+    </div>
+    <div class="side right">
+      <div class="name gale">GALE</div>
+      <div class="bar">
+        <div class="ghost" id="gale-ghost" style="width:100%"></div>
+        <div class="fill" id="gale-health" style="width:100%"></div>
+      </div>
+      <div class="meter"><div id="gale-meter"></div></div>
+      <div class="meter-label">METER — / FOR GALE SLICE</div>
+      <div class="pips" id="gale-pips">○○</div>
+    </div>
+  </div>
+
+  <div id="banner" class="hidden">
+    <div id="banner-text"></div>
+    <div id="banner-sub"></div>
+  </div>
+  <div id="pause-note" class="hidden">PAUSED — PRESS P TO RESUME</div>
+  <div id="mute-note">M — Sound ON</div>
+  <button id="rematch-button" class="big-btn hidden">REMATCH (R)</button>
+
+  <div id="title">
+    <h1>CINDER CLASH</h1>
+    <h2>EMBER vs GALE — BEST OF THREE IN THE SUNKEN COURTYARD</h2>
+    <p class="tag">Two fighters, one torch-lit courtyard at dusk. Ember hits like a falling
+    anvil; Gale cuts like the wind. Land hits to fill your meter, then unleash
+    your special. First to win two rounds takes the match.</p>
+    <div class="controls">
+      <div class="col">
+        <h3 class="ember">PLAYER 1 — EMBER</h3>
+        <table>
+          <tr><td>A / D</td><td>Walk</td></tr>
+          <tr><td>W</td><td>Jump</td></tr>
+          <tr><td>S (hold)</td><td>Block</td></tr>
+          <tr><td>F</td><td>Light jab — 6 dmg</td></tr>
+          <tr><td>G</td><td>Heavy haymaker — 16 dmg</td></tr>
+          <tr><td>H</td><td>Cinder Rush — 22 dmg, full meter</td></tr>
+        </table>
+      </div>
+      <div class="col">
+        <h3 class="gale">PLAYER 2 — GALE</h3>
+        <table>
+          <tr><td>← / →</td><td>Walk</td></tr>
+          <tr><td>↑</td><td>Jump</td></tr>
+          <tr><td>↓ (hold)</td><td>Block</td></tr>
+          <tr><td>,</td><td>Light palm — 5 dmg</td></tr>
+          <tr><td>.</td><td>Heavy roundhouse — 13 dmg</td></tr>
+          <tr><td>/</td><td>Gale Slice — 18 dmg, full meter</td></tr>
+        </table>
+      </div>
+    </div>
+    <button id="start-button" class="big-btn">START — PRESS ENTER</button>
+    <div class="foot">P pause · M mute · R rematch · Air attack: strike while jumping for a diving stomp</div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
